@@ -1,0 +1,10 @@
+{
+  "appId": "com.vir.survival3d",
+  "appName": "VirSurvival 3D",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#09111c"
+  }
+}

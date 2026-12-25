@@ -1,0 +1,17 @@
+{
+  "name": "vir-survival-3d",
+  "version": "1.0.0",
+  "description": "VirSurvival 3D Ultra HD Android Survival Game (RAM 4GB+ Optimized)",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "android:add": "npx cap add android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
