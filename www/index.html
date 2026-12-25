@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1320">
+<title>VirSurvival 3D — Ultra HD Survival</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #09111c; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #f8fafc; touch-action: none; }
+  #game-wrap { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  canvas#game-canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+  /* Top HUD */
+  .hud-top {
+    position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    pointer-events: none; z-index: 20;
+  }
+  .stats-panel {
+    background: rgba(10, 16, 28, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
+    padding: 9px 12px; min-width: 190px; max-width: 245px; pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .brand-title { font-size: 12px; font-weight: 800; letter-spacing: 0.6px; color: #38bdf8; text-transform: uppercase; }
+  .zone-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(56, 189, 248, 0.18); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .bar-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-label { font-size: 10px; font-weight: 700; width: 42px; color: #cbd5e1; }
+  .bar-track { flex: 1; height: 7px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s ease; }
+  .fill-hp { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .fill-hunger { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .fill-thirst { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+  .fill-stamina { background: linear-gradient(90deg, #10b981, #34d399); }
+  .bar-val { font-size: 10px; font-weight: 700; width: 28px; text-align: right; color: #f1f5f9; }
+
+  .top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: auto; }
+  .toolbar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    background: rgba(10, 16, 28, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 5px 7px;
+  }
+  .tool-btn {
+    border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(30, 41, 59, 0.85); color: #e2e8f0;
+    font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 8px; cursor: pointer;
+    transition: background 0.15s, transform 0.1s, border-color 0.15s;
+  }
+  .tool-btn:hover { background: rgba(51, 65, 85, 0.95); border-color: rgba(56, 189, 248, 0.6); }
+  .tool-btn:active { transform: scale(0.95); }
+  .tool-btn.active { background: rgba(14, 165, 233, 0.32); border-color: #38bdf8; color: #e0f2fe; }
+
+  .perf-pill {
+    display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700;
+    background: rgba(10, 16, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px; padding: 4px 10px; color: #cbd5e1;
+  }
+  .fps-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+  /* Minimap */
+  .minimap-box {
+    position: absolute; top: max(92px, calc(env(safe-area-inset-top) + 84px)); right: 12px;
+    width: 108px; height: 108px; border-radius: 14px; overflow: hidden;
+    background: rgba(10, 16, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 18;
+  }
+  #minimap-canvas { width: 100%; height: 100%; display: block; }
+
+  /* Center Toast / Interact Prompt */
+  #toast-banner {
+    position: absolute; top: 68px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #f8fafc; font-size: 12px; font-weight: 700; padding: 8px 16px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; z-index: 25;
+    white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  #toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  #interact-hint {
+    position: absolute; bottom: 112px; left: 50%; transform: translateX(-50%);
+    background: rgba(16, 185, 129, 0.9); color: #042f2e; font-size: 12px; font-weight: 800;
+    padding: 7px 14px; border-radius: 999px; display: none; z-index: 22;
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4); pointer-events: auto; cursor: pointer;
+  }
+
+  /* Virtual Joystick */
+  #joystick-zone {
+    position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: max(18px, env(safe-area-inset-left));
+    width: 132px; height: 132px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(15,23,42,0.48) 70%);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    z-index: 22; touch-action: none; display: flex; align-items: center; justify-content: center;
+  }
+  #joystick-knob {
+    width: 54px; height: 54px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.55);
+    transform: translate(0px, 0px); transition: box-shadow 0.1s;
+    pointer-events: none;
+  }
+  .joy-hint {
+    position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; font-weight: 700; color: rgba(226, 232, 240, 0.7); letter-spacing: 0.5px;
+    white-space: nowrap; pointer-events: none;
+  }
+
+  /* Right Action Controls */
+  .action-cluster {
+    position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); right: max(18px, env(safe-area-inset-right));
+    display: grid; grid-template-columns: repeat(2, 58px); gap: 10px; z-index: 22;
+  }
+  .act-btn {
+    width: 58px; height: 58px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    color: #f8fafc; font-size: 11px; font-weight: 800; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); touch-action: none;
+  }
+  .act-btn:active, .act-btn.pressed { transform: scale(0.92); background: rgba(14, 165, 233, 0.55); border-color: #7dd3fc; }
+  .act-btn.sprint-on { background: rgba(16, 185, 129, 0.52); border-color: #34d399; }
+  .act-btn.eat-btn { background: rgba(245, 158, 11, 0.45); border-color: #fbbf24; }
+  .act-sub { font-size: 8px; opacity: 0.8; font-weight: 600; }
+
+  /* Camera drag area */
+  #camera-touch-pad {
+    position: absolute; inset: 0; z-index: 10; touch-action: none;
+  }
+
+  /* Start / Respawn Modal */
+  #overlay-modal {
+    position: absolute; inset: 0; z-index: 40;
+    background: radial-gradient(circle at center, rgba(15, 23, 42, 0.72), rgba(2, 6, 23, 0.92));
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-card {
+    width: 100%; max-width: 440px; background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 20px; padding: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); text-align: center;
+  }
+  .modal-badge {
+    display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1px;
+    text-transform: uppercase; color: #38bdf8; background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35); padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .modal-card h1 { font-size: 24px; font-weight: 900; margin-bottom: 8px; letter-spacing: -0.4px; }
+  .modal-card p { font-size: 13px; color: #cbd5e1; line-height: 1.5; margin-bottom: 16px; }
+  .feature-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 18px; }
+  .chip { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(255,255,255,0.12); color: #e2e8f0; }
+  .primary-btn {
+    width: 100%; padding: 13px 18px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff;
+    font-size: 14px; font-weight: 800; cursor: pointer; letter-spacing: 0.3px;
+    box-shadow: 0 10px 26px rgba(14, 165, 233, 0.4); transition: transform 0.12s, filter 0.15s;
+  }
+  .primary-btn:hover { filter: brightness(1.08); }
+  .primary-btn:active { transform: scale(0.98); }
+  .controls-note { margin-top: 12px; font-size: 11px; color: #94a3b8; }
+
+  @media (max-width: 640px) {
+    .stats-panel { min-width: 162px; padding: 7px 10px; }
+    .minimap-box { width: 88px; height: 88px; top: max(88px, calc(env(safe-area-inset-top) + 80px)); }
+    #joystick-zone { width: 116px; height: 116px; }
+    #joystick-knob { width: 46px; height: 46px; }
+    .action-cluster { grid-template-columns: repeat(2, 52px); gap: 8px; }
+    .act-btn { width: 52px; height: 52px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game-canvas"></canvas>
+  <div id="camera-touch-pad" aria-label="Area geser kamera 360 derajat"></div>
+
+  <!-- Top HUD -->
+  <div class="hud-top">
+    <div class="stats-panel">
+      <div class="brand-row">
+        <span class="brand-title">VirSurvival 3D</span>
+        <span class="zone-badge" id="zone-label">Pusat Kota</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Darah</span>
+        <div class="bar-track"><div class="bar-fill fill-hp" id="bar-hp" style="width:100%"></div></div>
+        <span class="bar-val" id="val-hp">100</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Lapar</span>
+        <div class="bar-track"><div class="bar-fill fill-hunger" id="bar-hunger" style="width:100%"></div></div>
+        <span class="bar-val" id="val-hunger">100</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Haus</span>
+        <div class="bar-track"><div class="bar-fill fill-thirst" id="bar-thirst" style="width:100%"></div></div>
+        <span class="bar-val" id="val-thirst">100</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Energi</span>
+        <div class="bar-track"><div class="bar-fill fill-stamina" id="bar-stamina" style="width:100%"></div></div>
+        <span class="bar-val" id="val-stamina">100</span>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <div class="toolbar">
+        <button class="tool-btn active" id="btn-gfx" type="button">Ultra HD</button>
+        <button class="tool-btn" id="btn-time" type="button">Siang</button>
+        <button class="tool-btn" id="btn-cam" type="button">Kamera: TPS</button>
+        <button class="tool-btn" id="btn-audio" type="button">Suara: ON</button>
+      </div>
+      <div class="perf-pill">
+        <span class="fps-dot" id="fps-dot"></span>
+        <span id="fps-readout">60 FPS</span>
+        <span>|</span>
+        <span id="supply-readout">Bekal: 2</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimap -->
+  <div class="minimap-box">
+    <canvas id="minimap-canvas" width="128" height="128"></canvas>
+  </div>
+
+  <div id="toast-banner"></div>
+  <button id="interact-hint" type="button">Ambil Bekal / Minum [E]</button>
+
+  <!-- Virtual Joystick -->
+  <div id="joystick-zone" aria-label="Joystick Gerak Karakter">
+    <div id="joystick-knob"></div>
+    <span class="joy-hint">JOYSTICK</span>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="action-cluster">
+    <button class="act-btn" id="btn-jump" type="button">LOMPAT<span class="act-sub">SPACE</span></button>
+    <button class="act-btn" id="btn-sprint" type="button">LARI<span class="act-sub">SHIFT</span></button>
+    <button class="act-btn eat-btn" id="btn-eat" type="button">MAKAN<span class="act-sub" id="eat-count">x2</span></button>
+    <button class="act-btn" id="btn-interact" type="button">AKSI<span class="act-sub">E</span></button>
+  </div>
+
+  <!-- Start / Game Over Overlay -->
+  <div id="overlay-modal">
+    <div class="modal-card">
+      <span class="modal-badge">RAM 4GB+ Optimized &bull; Solid Physics</span>
+      <h1 id="modal-title">VirSurvival 3D Ultra HD</h1>
+      <p id="modal-desc">
+        Jelajahi kota survival 3D dengan karakter realistis, perumahan, gedung pencakar langit, Vir Grand Mall, pepohonan rindang, dan kereta KRL yang melaju aktif dengan sistem kolisi solid anti-tembus.
+      </p>
+      <div class="feature-chips">
+        <span class="chip">Joystick 360&deg;</span>
+        <span class="chip">Karakter Realistis</span>
+        <span class="chip">Anti-Tembus AABB</span>
+        <span class="chip">Kereta Berjalan</span>
+        <span class="chip">Ultra HD / 4GB RAM</span>
+      </div>
+      <button class="primary-btn" id="btn-start" type="button">MULAI SURVIVAL</button>
+      <div class="controls-note">HP: Joystick kiri + geser layar untuk kamera &bull; PC: WASD + Mouse + Shift + Spasi + E</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // =========================================================================
+  // 1. AUDIO SYNTHESIZER (Web Audio API - zero external audio files)
+  // =========================================================================
+  const AudioFX = {
+    ctx: null,
+    enabled: true,
+    lastStep: 0,
+    lastBell: 0,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+    tone(freq, dur, type, vol, slideTo) {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(vol || 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    },
+    footstep(sprinting) {
+      const now = performance.now();
+      const interval = sprinting ? 290 : 450;
+      if (now - this.lastStep < interval) return;
+      this.lastStep = now;
+      this.tone(sprinting ? 115 : 88, 0.06, 'triangle', sprinting ? 0.055 : 0.035, 42);
+    },
+    jump() { this.tone(180, 0.14, 'sine', 0.07, 320); },
+    pickup() { this.tone(520, 0.09, 'sine', 0.08, 780); setTimeout(() => this.tone(780, 0.12, 'sine', 0.07, 1040), 70); },
+    eat() { this.tone(320, 0.08, 'triangle', 0.06, 440); },
+    trainHorn() {
+      this.tone(277, 0.45, 'sawtooth', 0.05, 274);
+      this.tone(349, 0.45, 'sawtooth', 0.04, 346);
+    },
+    crossingBell() {
+      const now = performance.now();
+      if (now - this.lastBell < 720) return;
+      this.lastBell = now;
+      this.tone(1180, 0.18, 'sine', 0.035, 1140);
+    }
+  };
+
+  // =========================================================================
+  // 2. PROCEDURAL ULTRA HD PBR TEXTURES (Fast & Low-RAM on 4GB Android)
+  // =========================================================================
+  function makeCanvasTex(size, drawFn, repeatX, repeatY) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    if (repeatX || repeatY) tex.repeat.set(repeatX || 1, repeatY || 1);
+    tex.anisotropy = 4;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const Textures = {
+    grass: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#3d6b35';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = i % 3 === 0 ? '#4d7c3f' : (i % 3 === 1 ? '#2f5729' : '#588a46');
+        ctx.fillRect(Math.random() * s, Math.random() * s, 2 + Math.random() * 3, 2 + Math.random() * 4);
+      }
+    }, 36, 36),
+
+    asphalt: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#2d333b';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1600; i++) {
+        const v = 35 + Math.floor(Math.random() * 28);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+        ctx.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+      }
+      // Dashed lane divider
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(s * 0.48, s * 0.08, s * 0.04, s * 0.36);
+      ctx.fillRect(s * 0.48, s * 0.58, s * 0.04, s * 0.34);
+      // Side white lines
+      ctx.fillStyle = 'rgba(241,245,249,0.75)';
+      ctx.fillRect(s * 0.05, 0, s * 0.025, s);
+      ctx.fillRect(s * 0.925, 0, s * 0.025, s);
+    }, 1, 22),
+
+    skyscraper: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, s, s);
+      const cols = 6, rows = 8;
+      const cw = s / cols, rh = s / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const lit = (r * 7 + c * 3) % 5 !== 0;
+          const grad = ctx.createLinearGradient(c * cw, r * rh, c * cw, (r + 1) * rh);
+          if (lit) {
+            grad.addColorStop(0, '#60a5fa');
+            grad.addColorStop(0.5, '#3b82f6');
+            grad.addColorStop(1, '#1d4ed8');
+          } else {
+            grad.addColorStop(0, '#334155');
+            grad.addColorStop(1, '#0f172a');
+          }
+          ctx.fillStyle = grad;
+          ctx.fillRect(c * cw + 4, r * rh + 4, cw - 8, rh - 8);
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fillRect(c * cw + 5, r * rh + 5, cw - 10, 4);
+        }
+      }
+    }, 2, 4),
+
+    houseWall: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#e7e2d8';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = 'rgba(120,113,108,0.08)';
+        ctx.fillRect(Math.random() * s, Math.random() * s, 4, 2);
+      }
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, s - 22, s, 22);
+    }, 2, 1),
+
+    roofTile: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#9a3412';
+      ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 24) {
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(0, y, s, 4);
+        for (let x = 0; x < s; x += 28) {
+          ctx.fillStyle = (x + y) % 56 === 0 ? '#c2410c' : '#b45309';
+          ctx.fillRect(x + 2, y + 5, 24, 17);
+        }
+      }
+    }, 3, 2),
+
+    mallFacade: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, s, s);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, s, 28);
+      for (let x = 8; x < s; x += 42) {
+        const g = ctx.createLinearGradient(x, 38, x, s - 24);
+        g.addColorStop(0, '#bae6fd');
+        g.addColorStop(0.5, '#38bdf8');
+        g.addColorStop(1, '#0284c7');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 38, 34, s - 62);
+      }
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, s - 16, s, 16);
+    }, 4, 2),
+
+    bark: makeCanvasTex(128, (ctx, s) => {
+      ctx.fillStyle = '#5c4033';
+      ctx.fillRect(0, 0, s, s);
+      for (let x = 0; x < s; x += 6) {
+        ctx.fillStyle = x % 12 === 0 ? '#4a3228' : '#6f4e37';
+        ctx.fillRect(x, 0, 4, s);
+      }
+    }, 1, 2),
+
+    ballast: makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1600; i++) {
+        const c = 70 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgb(${c},${c - 2},${c - 4})`;
+        ctx.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+      }
+    }, 2, 48)
+  };
+
+  // =========================================================================
+  // 3. THREE.JS SCENE, RENDERER & QUALITY PROFILES (4GB RAM SAFE)
+  // =========================================================================
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    stencil: false
+  });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7cc4fa);
+  scene.fog = new THREE.FogExp2(0x8fd0ff, 0.0042);
+
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 320);
+
+  // Quality presets tailored for Android 4GB RAM up to Ultra HD
+  const GFX_PRESETS = [
+    { name: 'Ultra HD', dpr: 2.0, shadows: true, fog: 0.0038 },
+    { name: 'High 60FPS', dpr: 1.35, shadows: true, fog: 0.0045 },
+    { name: 'Lite 4GB', dpr: 1.0, shadows: false, fog: 0.0055 }
+  ];
+  let gfxIndex = 0;
+
+  function applyGraphicsPreset(idx) {
+    gfxIndex = idx % GFX_PRESETS.length;
+    const p = GFX_PRESETS[gfxIndex];
+    const ratio = Math.min(window.devicePixelRatio || 1, p.dpr);
+    renderer.setPixelRatio(ratio);
+    renderer.shadowMap.enabled = p.shadows;
+    sunLight.castShadow = p.shadows;
+    scene.fog.density = p.fog;
+    document.getElementById('btn-gfx').textContent = p.name;
+    resizeCanvas();
+  }
+
+  function resizeCanvas() {
+    const w = canvas.parentElement.clientWidth || window.innerWidth;
+    const h = canvas.parentElement.clientHeight || window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // Lighting (Dynamic Day / Sunset / Night)
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.72);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+  sunLight.position.set(65, 95, 45);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 1024;
+  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 260;
+  const sc = 95;
+  sunLight.shadow.camera.left = -sc;
+  sunLight.shadow.camera.right = sc;
+  sunLight.shadow.camera.top = sc;
+  sunLight.shadow.camera.bottom = -sc;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  // Sun disc visual
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(6, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  sunDisc.position.set(110, 130, 75);
+  scene.add(sunDisc);
+
+  const TIME_MODES = [
+    { name: 'Siang', sky: 0x7cc4fa, fog: 0x8fd0ff, sunCol: 0xfffbeb, sunInt: 1.35, hemiInt: 0.75, sunPos: [65, 95, 45] },
+    { name: 'Sore', sky: 0xf97316, fog: 0xfb923c, sunCol: 0xffedd5, sunInt: 1.15, hemiInt: 0.55, sunPos: [-95, 34, 40] },
+    { name: 'Malam', sky: 0x0b132b, fog: 0x0f172a, sunCol: 0x93c5fd, sunInt: 0.45, hemiInt: 0.34, sunPos: [-40, 80, -60] }
+  ];
+  let timeIndex = 0;
+
+  function applyTimeMode(idx) {
+    timeIndex = idx % TIME_MODES.length;
+    const t = TIME_MODES[timeIndex];
+    scene.background.setHex(t.sky);
+    scene.fog.color.setHex(t.fog);
+    sunLight.color.setHex(t.sunCol);
+    sunLight.intensity = t.sunInt;
+    sunLight.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
+    sunDisc.position.set(t.sunPos[0] * 1.5, t.sunPos[1] * 1.3, t.sunPos[2] * 1.5);
+    hemiLight.intensity = t.hemiInt;
+    document.getElementById('btn-time').textContent = t.name;
+  }
+
+  // =========================================================================
+  // 4. SOLID ANTI-TEMBUS COLLISION SYSTEM (AABB + Cylinder + Dynamic Train)
+  // =========================================================================
+  const WORLD_LIMIT = 112;
+  const staticBoxes = [];      // { minX, maxX, minY, maxY, minZ, maxZ, tag }
+  const staticCylinders = [];  // { x, z, r, maxY, tag }
+  const minimapRects = [];     // { x, z, w, d, color }
+  const supplyNodes = [];      // Interactive food/water crates
+
+  function registerBox(cx, cy, cz, w, h, d, tag, mapColor) {
+    staticBoxes.push({
+      minX: cx - w / 2, maxX: cx + w / 2,
+      minY: cy - h / 2, maxY: cy + h / 2,
+      minZ: cz - d / 2, maxZ: cz + d / 2,
+      tag: tag || 'solid'
+    });
+    if (mapColor) minimapRects.push({ x: cx, z: cz, w, d, color: mapColor });
+  }
+
+  function registerCylinder(x, z, r, maxY, tag) {
+    staticCylinders.push({ x, z, r, maxY: maxY || 10, tag: tag || 'tree' });
+  }
+
+  // =========================================================================
+  // 5. WORLD BUILDING: GROUND, ROADS, PERUMAHAN, GEDUNG, MALL, POHON, KERETA
+  // =========================================================================
+  // Ground terrain
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(260, 260),
+    new THREE.MeshStandardMaterial({ map: Textures.grass, roughness: 0.92, metalness: 0.02 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Main Asphalt Roads (Cross Boulevard)
+  const roadMat = new THREE.MeshStandardMaterial({ map: Textures.asphalt, roughness: 0.82, metalness: 0.05 });
+  const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 224), roadMat);
+  roadNS.rotation.x = -Math.PI / 2;
+  roadNS.position.set(0, 0.03, 0);
+  roadNS.receiveShadow = true;
+  scene.add(roadNS);
+
+  const roadMatEW = roadMat.clone();
+  roadMatEW.map = Textures.asphalt.clone();
+  roadMatEW.map.needsUpdate = true;
+  const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(14, 224), roadMatEW);
+  roadEW.rotation.x = -Math.PI / 2;
+  roadEW.rotation.z = Math.PI / 2;
+  roadEW.position.set(0, 0.035, 18);
+  roadEW.receiveShadow = true;
+  scene.add(roadEW);
+
+  // Sidewalks
+  const walkMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
+  [-9, 9].forEach(x => {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 220), walkMat);
+    sw.position.set(x, 0.07, 0);
+    sw.receiveShadow = true;
+    scene.add(sw);
+  });
+
+  // --- A. VIR GRAND MALL (North-East Landmark: x = 42, z = -34) ---
+  function buildMall(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+
+    // Main Mall Body
+    const mallBody = new THREE.Mesh(
+      new THREE.BoxGeometry(44, 15, 28),
+      new THREE.MeshStandardMaterial({ map: Textures.mallFacade, roughness: 0.32, metalness: 0.25 })
+    );
+    mallBody.position.y = 7.5;
+    mallBody.castShadow = true;
+    mallBody.receiveShadow = true;
+    g.add(mallBody);
+    registerBox(x, 7.5, z, 44.4, 15, 28.4, 'Vir Grand Mall', '#38bdf8');
+
+    // Glass Atrium Entrance Dome
+    const atrium = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.5, 9.5, 16.5, 16, 1, false, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.82 })
+    );
+    atrium.position.set(0, 8.25, 14);
+    atrium.rotation.y = -Math.PI / 2;
+    g.add(atrium);
+    registerBox(x, 8.25, z + 15.5, 16, 16.5, 5, 'Atrium Mall');
+
+    // Canopy overhang (walkable underneath, pillars solid)
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 0.8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.6 })
+    );
+    canopy.position.set(0, 4.8, 17.5);
+    canopy.castShadow = true;
+    g.add(canopy);
+
+    // Glowing Signboard "VIR GRAND MALL"
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 512; signCanvas.height = 96;
+    const sctx = signCanvas.getContext('2d');
+    sctx.fillStyle = '#0f172a';
+    sctx.fillRect(0, 0, 512, 96);
+    sctx.strokeStyle = '#38bdf8';
+    sctx.lineWidth = 6;
+    sctx.strokeRect(4, 4, 504, 88);
+    sctx.fillStyle = '#f8fafc';
+    sctx.font = 'bold 46px Inter, sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('VIR GRAND MALL', 256, 50);
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    signTex.encoding = THREE.sRGBEncoding;
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 3.6, 0.8),
+      new THREE.MeshStandardMaterial({ map: signTex, emissive: 0x0ea5e9, emissiveIntensity: 0.35 })
+    );
+    signBoard.position.set(0, 17.0, 13.8);
+    g.add(signBoard);
+
+    // Plaza Floor
+    const plaza = new THREE.Mesh(
+      new THREE.BoxGeometry(52, 0.16, 18),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 })
+    );
+    plaza.position.set(0, 0.08, 22);
+    plaza.receiveShadow = true;
+    g.add(plaza);
+
+    scene.add(g);
+  }
+  buildMall(42, -34);
+
+  // --- B. GEDUNG PENCAKAR LANGIT / SKYSCRAPERS (South-East & North-West) ---
+  function buildSkyscraper(x, z, w, h, d, tintHex) {
+    const mat = new THREE.MeshStandardMaterial({
+      map: Textures.skyscraper,
+      color: tintHex || 0xffffff,
+      roughness: 0.22,
+      metalness: 0.65
+    });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, h / 2, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    // Rooftop crown & antenna
+    const crown = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.72, 2.4, d * 0.72),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 })
+    );
+    crown.position.set(x, h + 1.2, z);
+    scene.add(crown);
+
+    const spire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.35, 9, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
+    );
+    spire.position.set(x, h + 6.5, z);
+    scene.add(spire);
+
+    // Red aviation beacon
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    beacon.position.set(x, h + 11.2, z);
+    scene.add(beacon);
+
+    registerBox(x, h / 2, z, w + 0.4, h, d + 0.4, 'Gedung Pencakar Langit', '#64748b');
+  }
+
+  buildSkyscraper(34, 46, 18, 52, 18, 0xdbeafe);
+  buildSkyscraper(60, 44, 16, 42, 16, 0xe0f2fe);
+  buildSkyscraper(48, 72, 20, 62, 18, 0xc7d2fe);
+  buildSkyscraper(78, 68, 16, 36, 16, 0xf1f5f9);
+  buildSkyscraper(-44, 52, 18, 46, 18, 0xdbeafe);
+  buildSkyscraper(-70, 56, 16, 34, 16, 0xe2e8f0);
+
+  // --- C. PERUMAHAN MODERN (Cluster Vir Residence: West Side) ---
+  function buildHouse(x, z, rotY, wallTint) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+
+    const w = 11, h = 5.4, d = 9.5;
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ map: Textures.houseWall, color: wallTint || 0xffffff, roughness: 0.78 })
+    );
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // Pitched Indonesian Roof
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(8.6, 3.8, 4),
+      new THREE.MeshStandardMaterial({ map: Textures.roofTile, roughness: 0.72 })
+    );
+    roof.position.y = h + 1.85;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    g.add(roof);
+
+    // Front Door & Warm Windows
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 2.8, 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 })
+    );
+    door.position.set(-1.6, 1.4, d / 2 + 0.08);
+    g.add(door);
+
+    const winMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0xfef08a, emissiveIntensity: 0.28, roughness: 0.15, metalness: 0.7 });
+    [2.1, -3.7].forEach(wx => {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.7, 0.22), winMat);
+      win.position.set(wx, 2.8, d / 2 + 0.08);
+      g.add(win);
+    });
+
+    // Porch step
+    const porch = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.6, 0.24, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+    );
+    porch.position.set(0, 0.12, d / 2 + 1.1);
+    g.add(porch);
+
+    scene.add(g);
+
+    // Axis-aligned solid bounding box (rotY is 0 or PI/2 multiples)
+    const swapped = Math.abs(Math.sin(rotY)) > 0.5;
+    registerBox(x, h / 2, z, (swapped ? d : w) + 0.5, h + 3, (swapped ? w : d) + 0.5, 'Perumahan', '#f59e0b');
+  }
+
+  const houseCoords = [
+    [-28, -22, 0, 0xfef3c7],
+    [-48, -22, 0, 0xe0f2fe],
+    [-68, -22, 0, 0xfce7f3],
+    [-28, -48, Math.PI, 0xdcfce7],
+    [-48, -48, Math.PI, 0xfef9c3],
+    [-68, -48, Math.PI, 0xf1f5f9],
+    [-28, -74, 0, 0xffedd5],
+    [-48, -74, 0, 0xe0e7ff]
+  ];
+  houseCoords.forEach(hc => buildHouse(hc[0], hc[1], hc[2], hc[3]));
+
+  // Residential Street
+  const resStreet = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 72),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+  );
+  resStreet.rotation.x = -Math.PI / 2;
+  resStreet.rotation.z = Math.PI / 2;
+  resStreet.position.set(-48, 0.032, -35);
+  resStreet.receiveShadow = true;
+  scene.add(resStreet);
+
+  // --- D. POHON REALISTIS DENGAN KOLISI BATANG SOLID ---
+  const trunkMat = new THREE.MeshStandardMaterial({ map: Textures.bark, roughness: 0.92 });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.80 }),
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.78 })
+  ];
+
+  function buildTree(x, z, scale) {
+    const s = scale || 1;
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+
+    const trunkH = 3.8 * s;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * s, 0.48 * s, trunkH, 8), trunkMat);
+    trunk.position.y = trunkH / 2;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    g.add(trunk);
+
+    // Multi-layered lush canopy
+    const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3 * s, 1), leafMats[0]);
+    c1.position.set(0, trunkH + 1.2 * s, 0);
+    c1.castShadow = true;
+    g.add(c1);
+
+    const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75 * s, 1), leafMats[1]);
+    c2.position.set(0.9 * s, trunkH + 2.2 * s, 0.5 * s);
+    c2.castShadow = true;
+    g.add(c2);
+
+    const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55 * s, 1), leafMats[2]);
+    c3.position.set(-0.8 * s, trunkH + 2.5 * s, -0.5 * s);
+    c3.castShadow = true;
+    g.add(c3);
+
+    scene.add(g);
+    registerCylinder(x, z, 0.62 * s, trunkH + 3, 'Pohon');
+  }
+
+  const treeCoords = [
+    [-14, -12, 1.05], [-14, -28, 1.15], [-14, -44, 1.0], [-14, -60, 1.1],
+    [14, -12, 1.1], [14, -28, 0.95], [14, 34, 1.1], [14, 52, 1.2], [14, 70, 1.0],
+    [-14, 34, 1.15], [-14, 52, 1.05], [-14, 70, 1.1],
+    [-38, -30, 0.9], [-58, -30, 1.0], [-38, -60, 1.05], [-58, -60, 0.95],
+    [22, -10, 1.1], [66, -12, 1.2], [72, -32, 1.15], [68, -52, 1.0],
+    [22, 32, 0.95], [76, 32, 1.1], [-26, 32, 1.0], [-60, 32, 1.15],
+    [-82, -10, 1.25], [-84, 16, 1.1], [84, -18, 1.2], [86, 14, 1.15]
+  ];
+  treeCoords.forEach(t => buildTree(t[0], t[1], t[2]));
+
+  // --- E. REL KERETA, STASIUN VIR & KERETA KRL BERJALAN AKTIF ---
+  const RAIL_Z = 2; // East-West dedicated railway corridor near city center
+  const ballast = new THREE.Mesh(
+    new THREE.BoxGeometry(236, 0.24, 6.2),
+    new THREE.MeshStandardMaterial({ map: Textures.ballast, roughness: 0.95 })
+  );
+  ballast.position.set(0, 0.12, RAIL_Z);
+  ballast.receiveShadow = true;
+  scene.add(ballast);
+
+  // Steel rails
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.25 });
+  [-1.1, 1.1].forEach(rz => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(236, 0.18, 0.16), railMat);
+    rail.position.set(0, 0.30, RAIL_Z + rz);
+    scene.add(rail);
+  });
+
+  // Sleepers (bantalan rel)
+  const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.92 });
+  const sleeperGeo = new THREE.BoxGeometry(0.45, 0.12, 3.4);
+  for (let rx = -112; rx <= 112; rx += 2.2) {
+    const sl = new THREE.Mesh(sleeperGeo, sleeperMat);
+    sl.position.set(rx, 0.24, RAIL_Z);
+    scene.add(sl);
+  }
+
+  // Station Platform ("STASIUN VIR") at x = 22, z = -4.2 (North side of tracks)
+  const platform = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 1.1, 4.4),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 })
+  );
+  platform.position.set(24, 0.55, RAIL_Z - 5.2);
+  platform.castShadow = true;
+  platform.receiveShadow = true;
+  scene.add(platform);
+  registerBox(24, 0.55, RAIL_Z - 5.2, 28.2, 1.1, 4.6, 'Peron Stasiun Vir', '#94a3b8');
+
+  const stationRoof = new THREE.Mesh(
+    new THREE.BoxGeometry(26, 0.4, 4.6),
+    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.4 })
+  );
+  stationRoof.position.set(24, 4.6, RAIL_Z - 5.2);
+  stationRoof.castShadow = true;
+  scene.add(stationRoof);
+
+  // Level Crossing Signal Lights (at road x = 0)
+  const crossingLights = [];
+  [-8.5, 8.5].forEach(cx => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.2, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    pole.position.set(cx, 2.1, RAIL_Z + 4.0);
+    scene.add(pole);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    bulb.position.set(cx, 3.8, RAIL_Z + 4.0);
+    scene.add(bulb);
+    crossingLights.push(bulb);
+    registerCylinder(cx, RAIL_Z + 4.0, 0.35, 4.2, 'Palang Kereta');
+  });
+
+  // Moving Realistic Train (4-Car KRL / KAI Commuter)
+  const trainGroup = new THREE.Group();
+  const CAR_LEN = 15.5;
+  const CAR_GAP = 1.0;
+  const NUM_CARS = 4;
+  const TRAIN_TOTAL_LEN = NUM_CARS * CAR_LEN + (NUM_CARS - 1) * CAR_GAP;
+  const trainCarMeshes = [];
+
+  const bodyMetalMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.28, metalness: 0.65 });
+  const redStripeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.35 });
+  const yellowFrontMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.3 });
+  const darkWinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.22, roughness: 0.12, metalness: 0.85 });
+  const bogieMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.6 });
+
+  for (let i = 0; i < NUM_CARS; i++) {
+    const car = new THREE.Group();
+    const offsetX = -i * (CAR_LEN + CAR_GAP);
+    car.position.set(offsetX, 0.45, 0);
+
+    // Main carriage hull
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(CAR_LEN, 3.5, 3.1), bodyMetalMat);
+    hull.position.y = 2.1;
+    hull.castShadow = true;
+    hull.receiveShadow = true;
+    car.add(hull);
+
+    // Iconic red commuter livery stripe
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(CAR_LEN + 0.04, 0.65, 3.16), redStripeMat);
+    stripe.position.y = 1.65;
+    car.add(stripe);
+
+    // Side passenger windows
+    for (let w = -5.4; w <= 5.4; w += 2.7) {
+      const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.15, 3.18), darkWinMat);
+      sideWin.position.set(w, 2.55, 0);
+      car.add(sideWin);
+    }
+
+    // Roof AC units
+    [-3.5, 3.5].forEach(ax => {
+      const ac = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.45, 1.8), bogieMat);
+      ac.position.set(ax, 4.05, 0);
+      car.add(ac);
+    });
+
+    // Bogies / Wheels
+    [-4.8, 4.8].forEach(bx => {
+      const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 2.6), bogieMat);
+      bogie.position.set(bx, 0.35, 0);
+      car.add(bogie);
+    });
+
+    // Front Locomotive Nose & Headlights (Car 0)
+    if (i === 0) {
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.4, 3.06), yellowFrontMat);
+      nose.position.set(CAR_LEN / 2 + 0.2, 2.08, 0);
+      car.add(nose);
+      const cabWin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 2.5), darkWinMat);
+      cabWin.position.set(CAR_LEN / 2 + 0.42, 2.75, 0);
+      car.add(cabWin);
+      [-0.95, 0.95].forEach(lz => {
+        const hl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        hl.position.set(CAR_LEN / 2 + 0.56, 1.35, lz);
+        car.add(hl);
+      });
+    }
+
+    trainGroup.add(car);
+    trainCarMeshes.push({ offsetX });
+  }
+
+  let trainHeadX = -110;
+  const TRAIN_SPEED = 22; // m/s smooth realistic commuter speed
+  let trainHornCooldown = 0;
+  trainGroup.position.set(trainHeadX, 0, RAIL_Z);
+  scene.add(trainGroup);
+
+  // --- F. INTERACTIVE SURVIVAL SUPPLY CRATES (Near Mall, Perumahan, Taman) ---
+  function addSupplyNode(x, z, label) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const crate = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.9, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.2 })
+    );
+    crate.position.y = 0.45;
+    crate.castShadow = true;
+    g.add(crate);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.85, 0.06, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x34d399 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.1;
+    g.add(ring);
+
+    scene.add(g);
+    supplyNodes.push({ x, z, label, group: g, active: true, respawnTimer: 0 });
+  }
+
+  addSupplyNode(36, -12, 'Kios Makanan Vir Mall');
+  addSupplyNode(48, -12, 'Air Minum Vir Mall');
+  addSupplyNode(-20, -28, 'Pos Bekal Perumahan');
+  addSupplyNode(18, 34, 'Kantin Gedung Perkantoran');
+  addSupplyNode(24, -10, 'Kios Stasiun Vir');
+
+  // =========================================================================
+  // 6. REALISTIC PLAYABLE HUMAN CHARACTER (ARTICULATED, NON-NPC BIOMECHANICS)
+  // =========================================================================
+  function createRealisticPlayer() {
+    const root = new THREE.Group();
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a07a, roughness: 0.58 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.62, metalness: 0.1 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.78 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x4d5d42, roughness: 0.8 });
+
+    // Pelvis / Hips pivot (for vertical bounce & lean)
+    const pelvis = new THREE.Group();
+    pelvis.position.y = 0.96;
+    root.add(pelvis);
+
+    const hipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.25), pantsMat);
+    hipMesh.castShadow = true;
+    pelvis.add(hipMesh);
+
+    // Upper Body / Torso
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.y = 0.12;
+    pelvis.add(torsoGroup);
+
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.27), jacketMat);
+    chest.position.y = 0.28;
+    chest.castShadow = true;
+    torsoGroup.add(chest);
+
+    const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.285), shirtMat);
+    innerShirt.position.set(0, 0.28, 0.01);
+    torsoGroup.add(innerShirt);
+
+    // Survival Backpack
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.18), packMat);
+    backpack.position.set(0, 0.30, -0.21);
+    backpack.castShadow = true;
+    torsoGroup.add(backpack);
+
+    // Neck & Head
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.60;
+    torsoGroup.add(headGroup);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 10), skinMat);
+    neck.position.y = 0.04;
+    headGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 14), skinMat);
+    head.scale.set(0.92, 1.08, 0.96);
+    head.position.y = 0.20;
+    head.castShadow = true;
+    headGroup.add(head);
+
+    // Styled Hair Cap
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.152, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+    hair.position.set(0, 0.22, -0.015);
+    headGroup.add(hair);
+
+    // Subtle realistic eyes (facing +Z forward)
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    [-0.048, 0.048].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), eyeMat);
+      eye.position.set(ex, 0.21, 0.13);
+      headGroup.add(eye);
+    });
+
+    // Helper for articulated limb (upper + knee/elbow + lower + foot/hand)
+    function makeArm(side) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(side * 0.30, 0.50, 0);
+      torsoGroup.add(shoulder);
+
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.055, 0.30, 10), jacketMat);
+      upper.position.y = -0.15;
+      upper.castShadow = true;
+      shoulder.add(upper);
+
+      const elbow = new THREE.Group();
+      elbow.position.y = -0.30;
+      shoulder.add(elbow);
+
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.27, 10), jacketMat);
+      fore.position.y = -0.135;
+      fore.castShadow = true;
+      elbow.add(fore);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
+      hand.position.y = -0.29;
+      elbow.add(hand);
+
+      return { shoulder, elbow };
+    }
+
+    function makeLeg(side) {
+      const hip = new THREE.Group();
+      hip.position.set(side * 0.13, -0.06, 0);
+      pelvis.add(hip);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.072, 0.44, 10), pantsMat);
+      thigh.position.y = -0.22;
+      thigh.castShadow = true;
+      hip.add(thigh);
+
+      const knee = new THREE.Group();
+      knee.position.y = -0.44;
+      hip.add(knee);
+
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.055, 0.42, 10), pantsMat);
+      calf.position.y = -0.21;
+      calf.castShadow = true;
+      knee.add(calf);
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.24), shoeMat);
+      shoe.position.set(0, -0.43, 0.045);
+      shoe.castShadow = true;
+      knee.add(shoe);
+
+      return { hip, knee };
+    }
+
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
+    const leftLeg = makeLeg(-1);
+    const rightLeg = makeLeg(1);
+
+    return { root, pelvis, torsoGroup, headGroup, leftArm, rightArm, leftLeg, rightLeg };
+  }
+
+  const playerRig = createRealisticPlayer();
+  scene.add(playerRig.root);
+
+  // =========================================================================
+  // 7. PLAYER STATE, SURVIVAL STATS & INPUTS (JOYSTICK + TOUCH + KEYBOARD)
+  // =========================================================================
+  const player = {
+    pos: new THREE.Vector3(0, 0, 28),
+    vel: new THREE.Vector3(0, 0, 0),
+    radius: 0.46,
+    height: 1.82,
+    yaw: Math.PI, // Facing North towards Mall & Tracks
+    onGround: true,
+    animPhase: 0,
+    hp: 100,
+    hunger: 100,
+    thirst: 100,
+    stamina: 100,
+    supplies: 2,
+    invulnTimer: 0,
+    dead: false
+  };
+
+  let gameStarted = false;
+  let camYaw = 0;        // Orbit horizontal angle
+  let camPitch = 0.26;   // Orbit vertical angle
+  let camClose = false;  // Toggle TPS far vs close over-shoulder
+
+  const input = {
+    joyX: 0,
+    joyY: 0,
+    sprint: false,
+    keys: {}
+  };
+
+  // Toast helper
+  let toastTimeout = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast-banner');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  // Virtual Joystick Touch/Pointer Handling
+  const joyZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joystick-knob');
+  let joyPointerId = null;
+
+  function updateJoystick(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.38;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    input.joyX = dx / maxR;
+    input.joyY = dy / maxR;
+  }
+
+  joyZone.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    AudioFX.init();
+    joyPointerId = e.pointerId;
+    joyZone.setPointerCapture(e.pointerId);
+    updateJoystick(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener('pointermove', e => {
+    if (e.pointerId !== joyPointerId) return;
+    e.stopPropagation();
+    updateJoystick(e.clientX, e.clientY);
+  });
+  function releaseJoystick(e) {
+    if (e.pointerId !== joyPointerId) return;
+    joyPointerId = null;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+    input.joyX = 0;
+    input.joyY = 0;
+  }
+  joyZone.addEventListener('pointerup', releaseJoystick);
+  joyZone.addEventListener('pointercancel', releaseJoystick);
+
+  // Camera 360° Touch/Mouse Drag Pad
+  const camPad = document.getElementById('camera-touch-pad');
+  let camPointerId = null;
+  let lastCamX = 0, lastCamY = 0;
+
+  camPad.addEventListener('pointerdown', e => {
+    AudioFX.init();
+    camPointerId = e.pointerId;
+    lastCamX = e.clientX;
+    lastCamY = e.clientY;
+    camPad.setPointerCapture(e.pointerId);
+  });
+  camPad.addEventListener('pointermove', e => {
+    if (e.pointerId !== camPointerId) return;
+    const dx = e.clientX - lastCamX;
+    const dy = e.clientY - lastCamY;
+    lastCamX = e.clientX;
+    lastCamY = e.clientY;
+    camYaw -= dx * 0.0062;
+    camPitch = Math.max(-0.18, Math.min(1.05, camPitch + dy * 0.005));
+  });
+  function releaseCam(e) {
+    if (e.pointerId === camPointerId) camPointerId = null;
+  }
+  camPad.addEventListener('pointerup', releaseCam);
+  camPad.addEventListener('pointercancel', releaseCam);
+
+  // Keyboard Controls
+  window.addEventListener('keydown', e => {
+    const code = e.code;
+    input.keys[code] = true;
+    if (code === 'Space' && gameStarted && !player.dead) {
+      e.preventDefault();
+      triggerJump();
+    }
+    if (code === 'KeyE' && gameStarted && !player.dead) {
+      triggerInteract();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    input.keys[e.code] = false;
+  });
+
+  // Action Functions
+  function triggerJump() {
+    if (player.onGround && player.stamina >= 10) {
+      player.vel.y = 8.4;
+      player.onGround = false;
+      player.stamina = Math.max(0, player.stamina - 10);
+      AudioFX.jump();
+    }
+  }
+
+  function triggerEat() {
+    if (player.supplies <= 0) {
+      showToast('Bekal habis! Ambil di kios dekat Vir Mall atau Perumahan.');
+      return;
+    }
+    player.supplies -= 1;
+    player.hunger = Math.min(100, player.hunger + 38);
+    player.thirst = Math.min(100, player.thirst + 42);
+    player.hp = Math.min(100, player.hp + 15);
+    AudioFX.eat();
+    showToast('Makan & minum bekal (+Lapar, +Haus, +Darah)');
+    updateHUD();
+  }
+
+  function triggerInteract() {
+    let found = null;
+    for (const node of supplyNodes) {
+      if (!node.active) continue;
+      const d = Math.hypot(player.pos.x - node.x, player.pos.z - node.z);
+      if (d < 3.6) { found = node; break; }
+    }
+    if (found) {
+      found.active = false;
+      found.respawnTimer = 25;
+      found.group.visible = false;
+      player.supplies += 1;
+      player.thirst = Math.min(100, player.thirst + 15);
+      AudioFX.pickup();
+      showToast(`Bekal diambil dari ${found.label} (+1 Bekal)`);
+      updateHUD();
+    } else {
+      showToast('Dekati kotak bekal bercincin hijau untuk mengambil logistik.');
+    }
+  }
+
+  // UI Button Listeners
+  const btnSprint = document.getElementById('btn-sprint');
+  btnSprint.addEventListener('click', () => {
+    input.sprint = !input.sprint;
+    btnSprint.classList.toggle('sprint-on', input.sprint);
+  });
+  document.getElementById('btn-jump').addEventListener('pointerdown', e => { e.stopPropagation(); AudioFX.init(); triggerJump(); });
+  document.getElementById('btn-eat').addEventListener('click', () => { AudioFX.init(); triggerEat(); });
+  document.getElementById('btn-interact').addEventListener('click', () => { AudioFX.init(); triggerInteract(); });
+  document.getElementById('interact-hint').addEventListener('click', () => { AudioFX.init(); triggerInteract(); });
+
+  document.getElementById('btn-gfx').addEventListener('click', () => {
+    applyGraphicsPreset(gfxIndex + 1);
+    showToast(`Grafis diubah ke ${GFX_PRESETS[gfxIndex].name}`);
+  });
+  document.getElementById('btn-time').addEventListener('click', () => {
+    applyTimeMode(timeIndex + 1);
+    showToast(`Waktu: ${TIME_MODES[timeIndex].name}`);
+  });
+  document.getElementById('btn-cam').addEventListener('click', () => {
+    camClose = !camClose;
+    document.getElementById('btn-cam').textContent = camClose ? 'Kamera: Dekat' : 'Kamera: TPS';
+  });
+  document.getElementById('btn-audio').addEventListener('click', () => {
+    AudioFX.enabled = !AudioFX.enabled;
+    document.getElementById('btn-audio').textContent = AudioFX.enabled ? 'Suara: ON' : 'Suara: OFF';
+  });
+
+  document.getElementById('btn-start').addEventListener('click', () => {
+    AudioFX.init();
+    if (player.dead) {
+      player.pos.set(0, 0, 28);
+      player.vel.set(0, 0, 0);
+      player.hp = 100;
+      player.hunger = 100;
+      player.thirst = 100;
+      player.stamina = 100;
+      player.supplies = 2;
+      player.dead = false;
+      updateHUD();
+    }
+    gameStarted = true;
+    document.getElementById('overlay-modal').style.display = 'none';
+    showToast('Selamat bertahan hidup di VirSurvival 3D!');
+  });
+
+  // =========================================================================
+  // 8. ANTI-TEMBUS PHYSICS & COLLISION SOLVER (STATIC + DYNAMIC TRAIN)
+  // =========================================================================
+  function pushOutAABB(pos, r, h, box) {
+    // Check vertical overlap first
+    if (pos.y >= box.maxY || pos.y + h <= box.minY) return false;
+    const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+    const dx = pos.x - closestX;
+    const dz = pos.z - closestZ;
+    const distSq = dx * dx + dz * dz;
+
+    if (distSq < r * r) {
+      // Allow standing cleanly on top of low platforms (like Station Platform)
+      if (pos.y >= box.maxY - 0.55 && player.vel.y <= 0) {
+        pos.y = box.maxY;
+        player.vel.y = 0;
+        player.onGround = true;
+        return false;
+      }
+      if (distSq > 0.00001) {
+        const dist = Math.sqrt(distSq);
+        const push = r - dist;
+        pos.x += (dx / dist) * push;
+        pos.z += (dz / dist) * push;
+      } else {
+        // Deep inside fallback: push along minimum penetration axis
+        const penL = Math.abs(pos.x - box.minX);
+        const penR = Math.abs(box.maxX - pos.x);
+        const penB = Math.abs(pos.z - box.minZ);
+        const penF = Math.abs(box.maxZ - pos.z);
+        const m = Math.min(penL, penR, penB, penF);
+        if (m === penL) pos.x = box.minX - r;
+        else if (m === penR) pos.x = box.maxX + r;
+        else if (m === penB) pos.z = box.minZ - r;
+        else pos.z = box.maxZ + r;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function resolveAllCollisions() {
+    // Clamp within world border
+    player.pos.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, player.pos.x));
+    player.pos.z = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, player.pos.z));
+
+    // Multi-pass resolution guarantees zero corner clipping
+    for (let pass = 0; pass < 3; pass++) {
+      // 1. Static AABBs (Mall, Skyscrapers, Houses, Station)
+      for (let i = 0; i < staticBoxes.length; i++) {
+        pushOutAABB(player.pos, player.radius, player.height, staticBoxes[i]);
+      }
+      // 2. Tree Trunks & Poles (Cylinders)
+      for (let i = 0; i < staticCylinders.length; i++) {
+        const c = staticCylinders[i];
+        if (player.pos.y >= c.maxY) continue;
+        const dx = player.pos.x - c.x;
+        const dz = player.pos.z - c.z;
+        const minD = player.radius + c.r;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minD * minD) {
+          const d = Math.sqrt(dSq) || 0.001;
+          const push = minD - d;
+          player.pos.x += (dx / d) * push;
+          player.pos.z += (dz / d) * push;
+        }
+      }
+      // 3. Dynamic Moving Train Carriages (Zero Clipping!)
+      for (let i = 0; i < trainCarMeshes.length; i++) {
+        const carCenterX = trainHeadX + trainCarMeshes[i].offsetX;
+        const trainBox = {
+          minX: carCenterX - CAR_LEN / 2 - 0.15,
+          maxX: carCenterX + CAR_LEN / 2 + 0.15,
+          minY: 0,
+          maxY: 4.5,
+          minZ: RAIL_Z - 1.75,
+          maxZ: RAIL_Z + 1.75
+        };
+        const hit = pushOutAABB(player.pos, player.radius, player.height, trainBox);
+        if (hit && player.invulnTimer <= 0) {
+          // Safely knock player away from moving train with realistic impact
+          const sidePush = player.pos.z >= RAIL_Z ? 1 : -1;
+          player.pos.z = RAIL_Z + sidePush * 2.55;
+          player.vel.y = 4.2;
+          player.hp = Math.max(0, player.hp - 18);
+          player.invulnTimer = 1.4;
+          AudioFX.trainHorn();
+          showToast('Awas kereta KRL melintas! (-18 Darah)');
+          updateHUD();
+        }
+      }
+    }
+  }
+
+  // Camera wall-avoidance check (prevents camera clipping inside buildings)
+  function getSafeCameraPos(target, desired) {
+    const safe = desired.clone();
+    for (let t = 0.2; t <= 1.0; t += 0.15) {
+      const px = target.x + (desired.x - target.x) * t;
+      const py = target.y + (desired.y - target.y) * t;
+      const pz = target.z + (desired.z - target.z) * t;
+      for (let i = 0; i < staticBoxes.length; i++) {
+        const b = staticBoxes[i];
+        if (px > b.minX - 0.4 && px < b.maxX + 0.4 && py > b.minY && py < b.maxY + 0.3 && pz > b.minZ - 0.4 && pz < b.maxZ + 0.4) {
+          const pull = Math.max(0.18, t - 0.14);
+          safe.set(
+            target.x + (desired.x - target.x) * pull,
+            Math.max(0.6, target.y + (desired.y - target.y) * pull),
+            target.z + (desired.z - target.z) * pull
+          );
+          return safe;
+        }
+      }
+    }
+    safe.y = Math.max(0.65, safe.y);
+    return safe;
+  }
+
+  // =========================================================================
+  // 9. HUD & MINIMAP UPDATERS
+  // =========================================================================
+  const mmCanvas = document.getElementById('minimap-canvas');
+  const mmCtx = mmCanvas.getContext('2d');
+
+  function getZoneName(x, z) {
+    if (x > 12 && z < -6) return 'Vir Grand Mall';
+    if (x < -14 && z < -6) return 'Perumahan Vir';
+    if (Math.abs(z - RAIL_Z) < 10) return 'Jalur Kereta KRL';
+    if (z > 24) return 'Distrik Gedung';
+    return 'Pusat Kota';
+  }
+
+  function updateHUD() {
+    document.getElementById('bar-hp').style.width = `${Math.round(player.hp)}%`;
+    document.getElementById('val-hp').textContent = Math.round(player.hp);
+    document.getElementById('bar-hunger').style.width = `${Math.round(player.hunger)}%`;
+    document.getElementById('val-hunger').textContent = Math.round(player.hunger);
+    document.getElementById('bar-thirst').style.width = `${Math.round(player.thirst)}%`;
+    document.getElementById('val-thirst').textContent = Math.round(player.thirst);
+    document.getElementById('bar-stamina').style.width = `${Math.round(player.stamina)}%`;
+    document.getElementById('val-stamina').textContent = Math.round(player.stamina);
+    document.getElementById('supply-readout').textContent = `Bekal: ${player.supplies}`;
+    document.getElementById('eat-count').textContent = `x${player.supplies}`;
+    document.getElementById('zone-label').textContent = getZoneName(player.pos.x, player.pos.z);
+  }
+
+  function drawMinimap() {
+    const w = mmCanvas.width, h = mmCanvas.height;
+    mmCtx.fillStyle = '#0f172a';
+    mmCtx.fillRect(0, 0, w, h);
+
+    const scale = 0.52;
+    const cx = w / 2, cy = h / 2;
+    const toMX = wx => cx + (wx - player.pos.x) * scale;
+    const toMY = wz => cy + (wz - player.pos.z) * scale;
+
+    // Roads
+    mmCtx.fillStyle = '#334155';
+    mmCtx.fillRect(toMX(-7), 0, 14 * scale, h);
+    mmCtx.fillRect(0, toMY(11), w, 14 * scale);
+
+    // Railway track
+    mmCtx.fillStyle = '#78716c';
+    mmCtx.fillRect(0, toMY(RAIL_Z - 2.5), w, 5 * scale);
+
+    // Buildings
+    for (const r of minimapRects) {
+      mmCtx.fillStyle = r.color;
+      mmCtx.fillRect(toMX(r.x - r.w / 2), toMY(r.z - r.d / 2), r.w * scale, r.d * scale);
+    }
+
+    // Moving Train indicator
+    mmCtx.fillStyle = '#ef4444';
+    mmCtx.fillRect(toMX(trainHeadX - TRAIN_TOTAL_LEN + CAR_LEN / 2), toMY(RAIL_Z - 1.6), TRAIN_TOTAL_LEN * scale, 3.4 * scale);
+
+    // Supply dots
+    mmCtx.fillStyle = '#22c55e';
+    for (const n of supplyNodes) {
+      if (!n.active) continue;
+      mmCtx.beginPath();
+      mmCtx.arc(toMX(n.x), toMY(n.z), 2.8, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    // Player arrow
+    mmCtx.save();
+    mmCtx.translate(cx, cy);
+    mmCtx.rotate(-player.yaw + Math.PI);
+    mmCtx.fillStyle = '#38bdf8';
+    mmCtx.beginPath();
+    mmCtx.moveTo(0, -6);
+    mmCtx.lineTo(4.5, 5);
+    mmCtx.lineTo(-4.5, 5);
+    mmCtx.closePath();
+    mmCtx.fill();
+    mmCtx.restore();
+  }
+
+  // =========================================================================
+  // 10. MAIN GAME LOOP (SMOOTH 60 FPS & REALISTIC HUMAN ANIMATION)
+  // =========================================================================
+  let lastTime = performance.now();
+  let fpsFrames = 0, fpsAcc = 0, hudTimer = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    // FPS Counter
+    fpsFrames++;
+    fpsAcc += dt;
+    if (fpsAcc >= 0.6) {
+      const fps = Math.round(fpsFrames / fpsAcc);
+      document.getElementById('fps-readout').textContent = `${fps} FPS`;
+      document.getElementById('fps-dot').style.background = fps >= 45 ? '#22c55e' : (fps >= 28 ? '#f59e0b' : '#ef4444');
+      fpsFrames = 0;
+      fpsAcc = 0;
+    }
+
+    // 1. Update Moving Train continuously
+    trainHeadX += TRAIN_SPEED * dt;
+    if (trainHeadX - TRAIN_TOTAL_LEN > 135) {
+      trainHeadX = -135;
+    }
+    trainGroup.position.x = trainHeadX;
+
+    // Crossing signal flashing when train is near road x = 0
+    const trainNearRoad = trainHeadX > -45 && (trainHeadX - TRAIN_TOTAL_LEN) < 30;
+    const flash = Math.sin(now * 0.015) > 0;
+    crossingLights.forEach((b, idx) => {
+      b.material.color.setHex(trainNearRoad ? ((idx === 0 ? flash : !flash) ? 0xff1e1e : 0x450a0a) : 0x3f1d1d);
+    });
+    if (trainNearRoad && gameStarted && Math.hypot(player.pos.x, player.pos.z - RAIL_Z) < 32) {
+      AudioFX.crossingBell();
+    }
+    if (trainHornCooldown > 0) trainHornCooldown -= dt;
+    if (gameStarted && trainHornCooldown <= 0 && Math.abs(trainHeadX - player.pos.x) < 18 && Math.abs(player.pos.z - RAIL_Z) < 12) {
+      AudioFX.trainHorn();
+      trainHornCooldown = 8;
+    }
+
+    // 2. Player Movement & Biomechanical Human Animation
+    if (gameStarted && !player.dead) {
+      if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+      // Combine Joystick + Keyboard vector
+      let mx = input.joyX;
+      let my = input.joyY;
+      if (input.keys['KeyW'] || input.keys['ArrowUp']) my -= 1;
+      if (input.keys['KeyS'] || input.keys['ArrowDown']) my += 1;
+      if (input.keys['KeyA'] || input.keys['ArrowLeft']) mx -= 1;
+      if (input.keys['KeyD'] || input.keys['ArrowRight']) mx += 1;
+
+      const mag = Math.min(1, Math.hypot(mx, my));
+      const wantsSprint = (input.sprint || input.keys['ShiftLeft'] || input.keys['ShiftRight']) && player.stamina > 4 && mag > 0.25;
+
+      const maxSpeed = wantsSprint ? 9.4 : 5.2;
+      if (mag > 0.06) {
+        const nx = mx / Math.hypot(mx, my);
+        const ny = my / Math.hypot(mx, my);
+        // Move relative to camera orbit yaw
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const worldDirX = nx * cosY + ny * sinY;
+        const worldDirZ = -nx * sinY + ny * cosY;
+
+        const targetVX = worldDirX * maxSpeed * mag;
+        const targetVZ = worldDirZ * maxSpeed * mag;
+        const accel = player.onGround ? 12.0 : 4.5;
+        player.vel.x += (targetVX - player.vel.x) * Math.min(1, accel * dt);
+        player.vel.z += (targetVZ - player.vel.z) * Math.min(1, accel * dt);
+
+        // Smooth human turn into movement direction
+        const targetYaw = Math.atan2(worldDirX, worldDirZ);
+        let diff = targetYaw - player.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.yaw += diff * Math.min(1, 12 * dt);
+
+        if (wantsSprint) {
+          player.stamina = Math.max(0, player.stamina - 16 * dt);
+        } else {
+          player.stamina = Math.min(100, player.stamina + 9 * dt);
+        }
+      } else {
+        const decel = player.onGround ? 11.0 : 2.0;
+        player.vel.x += (0 - player.vel.x) * Math.min(1, decel * dt);
+        player.vel.z += (0 - player.vel.z) * Math.min(1, decel * dt);
+        player.stamina = Math.min(100, player.stamina + 14 * dt);
+      }
+
+      // Gravity & Sub-stepped Position Integration (Anti-tunneling)
+      player.vel.y -= 21.5 * dt;
+      const steps = 2;
+      const subDt = dt / steps;
+      player.onGround = false;
+      for (let s = 0; s < steps; s++) {
+        player.pos.x += player.vel.x * subDt;
+        player.pos.z += player.vel.z * subDt;
+        player.pos.y += player.vel.y * subDt;
+        if (player.pos.y <= 0) {
+          player.pos.y = 0;
+          player.vel.y = 0;
+          player.onGround = true;
+        }
+        resolveAllCollisions();
+      }
+
+      // Realistic Human Stride & Upper-Body Articulation
+      const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+      const speedNorm = Math.min(1, horizSpeed / 9.4);
+      if (player.onGround && horizSpeed > 0.25) {
+        const strideFreq = 6.2 + speedNorm * 5.8;
+        player.animPhase += dt * strideFreq;
+        const swing = Math.sin(player.animPhase);
+        const cosSwing = Math.cos(player.animPhase);
+        const legAmp = 0.42 + speedNorm * 0.42;
+        const armAmp = 0.35 + speedNorm * 0.45;
+
+        playerRig.leftLeg.hip.rotation.x = swing * legAmp;
+        playerRig.rightLeg.hip.rotation.x = -swing * legAmp;
+        playerRig.leftLeg.knee.rotation.x = Math.max(0, -cosSwing) * (0.55 + speedNorm * 0.55);
+        playerRig.rightLeg.knee.rotation.x = Math.max(0, cosSwing) * (0.55 + speedNorm * 0.55);
+
+        playerRig.leftArm.shoulder.rotation.x = -swing * armAmp;
+        playerRig.rightArm.shoulder.rotation.x = swing * armAmp;
+        playerRig.leftArm.elbow.rotation.x = -0.25 - Math.max(0, swing) * 0.45;
+        playerRig.rightArm.elbow.rotation.x = -0.25 - Math.max(0, -swing) * 0.45;
+
+        // Natural pelvis bounce, torso forward lean & counter-twist
+        playerRig.pelvis.position.y = 0.96 + Math.abs(cosSwing) * (0.045 + speedNorm * 0.04);
+        playerRig.torsoGroup.rotation.x = 0.06 + speedNorm * 0.16;
+        playerRig.torsoGroup.rotation.y = -swing * 0.12;
+        AudioFX.footstep(wantsSprint);
+      } else if (!player.onGround) {
+        // Airborne realistic jump pose
+        playerRig.leftLeg.hip.rotation.x = -0.45;
+        playerRig.rightLeg.hip.rotation.x = 0.28;
+        playerRig.leftLeg.knee.rotation.x = 0.65;
+        playerRig.rightLeg.knee.rotation.x = 0.45;
+        playerRig.leftArm.shoulder.rotation.x = -0.6;
+        playerRig.rightArm.shoulder.rotation.x = -0.6;
+        playerRig.torsoGroup.rotation.x = 0.12;
+      } else {
+        // Natural alive breathing idle (not frozen like a statue)
+        const breath = Math.sin(now * 0.0028);
+        const lerpF = Math.min(1, 10 * dt);
+        playerRig.leftLeg.hip.rotation.x *= (1 - lerpF);
+        playerRig.rightLeg.hip.rotation.x *= (1 - lerpF);
+        playerRig.leftLeg.knee.rotation.x *= (1 - lerpF);
+        playerRig.rightLeg.knee.rotation.x *= (1 - lerpF);
+        playerRig.leftArm.shoulder.rotation.x += (breath * 0.04 - playerRig.leftArm.shoulder.rotation.x) * lerpF;
+        playerRig.rightArm.shoulder.rotation.x += (-breath * 0.04 - playerRig.rightArm.shoulder.rotation.x) * lerpF;
+        playerRig.leftArm.elbow.rotation.x += (-0.12 - playerRig.leftArm.elbow.rotation.x) * lerpF;
+        playerRig.rightArm.elbow.rotation.x += (-0.12 - playerRig.rightArm.elbow.rotation.x) * lerpF;
+        playerRig.pelvis.position.y = 0.96 + breath * 0.012;
+        playerRig.torsoGroup.rotation.x *= (1 - lerpF);
+        playerRig.torsoGroup.rotation.y *= (1 - lerpF);
+      }
+
+      // Survival Hunger & Thirst Decay
+      player.hunger = Math.max(0, player.hunger - (wantsSprint ? 0.48 : 0.22) * dt);
+      player.thirst = Math.max(0, player.thirst - (wantsSprint ? 0.62 : 0.30) * dt);
+      if (player.hunger <= 0 || player.thirst <= 0) {
+        player.hp = Math.max(0, player.hp - 2.4 * dt);
+      }
+
+      // Check Death
+      if (player.hp <= 0) {
+        player.dead = true;
+        document.getElementById('modal-title').textContent = 'Karakter Tumbang';
+        document.getElementById('modal-desc').textContent = 'Darah habis! Jaga rasa lapar, haus, dan hindari jalur kereta saat KRL melintas.';
+        document.getElementById('btn-start').textContent = 'BANGKIT KEMBALI';
+        document.getElementById('overlay-modal').style.display = 'flex';
+      }
+
+      // Supply crate respawn & proximity hint
+      let nearSupply = null;
+      for (const n of supplyNodes) {
+        if (!n.active) {
+          n.respawnTimer -= dt;
+          if (n.respawnTimer <= 0) { n.active = true; n.group.visible = true; }
+        } else {
+          n.group.children[1].rotation.z += dt * 1.8;
+          if (Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 3.6) nearSupply = n;
+        }
+      }
+      const hintEl = document.getElementById('interact-hint');
+      if (nearSupply) {
+        hintEl.style.display = 'block';
+        hintEl.textContent = `Ambil Bekal: ${nearSupply.label} [E]`;
+      } else {
+        hintEl.style.display = 'none';
+      }
+
+      hudTimer += dt;
+      if (hudTimer >= 0.25) {
+        updateHUD();
+        hudTimer = 0;
+      }
+    }
+
+    // Apply player transform
+    playerRig.root.position.copy(player.pos);
+    playerRig.root.rotation.y = player.yaw;
+
+    // 3. Smooth Third-Person Orbit Camera with Wall Avoidance
+    const camDist = camClose ? 3.8 : 6.8;
+    const camTarget = new THREE.Vector3(player.pos.x, player.pos.y + 1.55, player.pos.z);
+    const desiredCam = new THREE.Vector3(
+      camTarget.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+      camTarget.y + Math.sin(camPitch) * camDist + 0.6,
+      camTarget.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+    );
+    const safeCam = getSafeCameraPos(camTarget, desiredCam);
+    camera.position.lerp(safeCam, Math.min(1, 14 * dt));
+    camera.lookAt(camTarget);
+
+    // Render 3D scene & minimap
+    renderer.render(scene, camera);
+    drawMinimap();
+  }
+
+  // Boot cleanly on load
+  window.addEventListener('load', () => {
+    resizeCanvas();
+    applyGraphicsPreset(0);
+    applyTimeMode(0);
+    updateHUD();
+    requestAnimationFrame(animate);
+  });
+})();
+</script>
+</body>
+</html>
